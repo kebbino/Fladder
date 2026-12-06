@@ -1,32 +1,47 @@
 
 <h1 align="center">
   <br>
-    <a href="https://github.com/DonutWare/Fladder"><img src="https://raw.githubusercontent.com/DonutWare/Fladder/refs/heads/develop/icons/production/fladder_macos_icon.png" alt="Fladder" width="200"></a>
+    <a href="https://github.com/kebbino/Fladder"><img src="https://raw.githubusercontent.com/kebbino/Fladder/refs/heads/custom/icons/production/fladder_macos_icon.png" alt="Fladder" width="200"></a>
   <br>
-  Fladder
+  Fladder (Custom Fork)
   <br>
 </h1>
 
-<h4 align="center">A cross-platform Jellyfin Frontend built on top of <a href="https://flutter.dev/" target="_blank">Flutter</a>.</h4>
+<h4 align="center">Personal macOS-focused fork of <a href="https://github.com/DonutWare/Fladder" target="_blank">DonutWare/Fladder</a> — a cross-platform Jellyfin frontend built with <a href="https://flutter.dev/" target="_blank">Flutter</a>.</h4>
 
 <p align="center">
+  <a href="#custom-fork-changes">Custom Changes</a> •
   <a href="#key-features">Key Features</a> •
   <a href="#screenshots">Screenshots</a> •
-  <a href="#planned-features">Planned Features</a> •
   <a href="#download">Download</a> •
-  <a href="#how-to-contribute">Contributing</a> •
   <a href="#credits">Credits</a> •
   <a href="#license">License</a>
 </p>
 
 <div align="center">
   
-  [![Build](https://github.com/DonutWare/Fladder/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/DonutWare/Fladder/actions/workflows/build.yml)
-  [![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/DonutWare/fladder/total)](https://github.com/DonutWare/Fladder/releases/latest)
-  [![GitHub Release](https://img.shields.io/github/v/release/DonutWare/fladder?display_name=tag)](https://github.com/DonutWare/Fladder/releases/latest)
-  [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-%23FE5196?logo=conventionalcommits&logoColor=white)](https://conventionalcommits.org)
+  [![Sync & Build Custom (macOS)](https://github.com/kebbino/Fladder/actions/workflows/sync-and-build-custom.yml/badge.svg?branch=custom)](https://github.com/kebbino/Fladder/actions/workflows/sync-and-build-custom.yml)
+  [![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/kebbino/Fladder/total)](https://github.com/kebbino/Fladder/releases/latest)
+  [![GitHub Release](https://img.shields.io/github/v/release/kebbino/Fladder?display_name=tag)](https://github.com/kebbino/Fladder/releases/latest)
+  [![Upstream](https://img.shields.io/badge/upstream-DonutWare%2FFladder-blue)](https://github.com/DonutWare/Fladder)
   
 </div>
+
+## Custom Fork Changes
+
+This fork stays automatically synced with [`DonutWare/Fladder`](https://github.com/DonutWare/Fladder) while maintaining the following macOS improvements on the `custom` branch:
+
+* **YouTube-style macOS Fullscreen & `Esc` behavior**
+  * Entering fullscreen in the video player moves the window into its own native macOS Space (desktop).
+  * Pressing `Esc` once exits fullscreen while keeping the video playing in the normal window; pressing `Esc` a second time closes the player.
+  * Closing, minimizing, or finishing a video on macOS always exits fullscreen back to the normal window instead of leaving the app stuck in fullscreen.
+* **1-Click In-App Self-Updater (macOS)**
+  * Automatically checks [`kebbino/Fladder` Releases](https://github.com/kebbino/Fladder/releases) (comparing both app version and build number) on launch and every 30 minutes.
+  * Update directly inside **Settings → About → Latest releases** using **"Aggiorna e riavvia"** (downloads the `.zip` release, extracts it safely, swaps `Fladder.app` with automatic rollback backup, and relaunches — no manual `.dmg` needed).
+  * App Sandbox is disabled in this personal macOS build to allow self-updating.
+* **Automated Daily Upstream Sync & Release Builds**
+  * `develop` mirrors `DonutWare/Fladder` (`develop`) cleanly.
+  * `custom` (default branch) runs [`.github/workflows/sync-and-build-custom.yml`](https://github.com/kebbino/Fladder/blob/custom/.github/workflows/sync-and-build-custom.yml) daily to merge upstream updates and publish a new macOS Release (`.zip` + `.dmg`).
 
 
 
@@ -108,11 +123,11 @@ Web/Desktop [try out the web build!](https://DonutWare.github.io/Fladder)
 
 ## Download
 
-The latest executables for Windows, macOS, Linux, iOS, Android and Web can be found on the [releases page](https://github.com/DonutWare/Fladder/releases).
+The latest custom macOS builds (`.zip` for in-app auto-updates and `.dmg` for fresh installs) are available on the [releases page](https://github.com/kebbino/Fladder/releases).
 
-You can pull the Docker version using the following tags: ```ghcr.io/donutware/fladder:latest```. or ```ghcr.io/donutware/fladder-rootless:latest```
+For official multi-platform builds (Windows, Linux, iOS, Android, Web, Docker), see the upstream [DonutWare/Fladder releases](https://github.com/DonutWare/Fladder/releases).
 
-*Platform-specific installation and usage instructions can be found [here](https://github.com/DonutWare/Fladder/blob/develop/INSTALL.md).*
+*Platform-specific installation and usage instructions can be found [here](https://github.com/kebbino/Fladder/blob/custom/INSTALL.md).*
 
 <a href='https://play.google.com/store/apps/details?id=nl.jknaapen.fladder&pcampaignid=pcampaignidMKT-Other-global-all-co-prtnr-py-PartBadge-Mar2515-1'><img alt='Get it on Google Play' src='https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png' width=250 align='middle'/></a>
 <a href='https://flathub.org/apps/nl.jknaapen.fladder'><img alt='Get it on Flathub' src='https://flathub.org/api/badge?locale=en' width=192 align='middle'/></a>
@@ -143,9 +158,9 @@ Thank you for helping to make this project better! 🙌
 
 ## Credits
 
-This software uses the following open source packages:
-- [Flutter](https://flutter.dev/)
+* Upstream project: [DonutWare/Fladder](https://github.com/DonutWare/Fladder)
+* Built with [Flutter](https://flutter.dev/)
 
 ## License
 
-This project is licensed under the GNU General Public License v3.0. More information about the license can be found in [this file](https://github.com/DonutWare/Fladder/blob/develop/LICENSE).
+This project is licensed under the GNU General Public License v3.0. More information about the license can be found in [this file](https://github.com/kebbino/Fladder/blob/custom/LICENSE).
