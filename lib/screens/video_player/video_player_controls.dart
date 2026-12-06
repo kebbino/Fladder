@@ -75,6 +75,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
   bool _speedBoostActive = false;
   double? _originalSpeed;
+  bool _handlingExit = false;
 
   Offset? _doubleTapPosition;
 
@@ -131,10 +132,13 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
           autoFocus: true,
           keyMap: ref.watch(videoPlayerSettingsProvider.select((value) => value.currentShortcuts)),
           keyMapResult: _onKey,
-          onKeyEvent: isDesktop && speedBoostEnabled
+          onKeyEvent: isDesktop
               ? (node, event) {
-                  if (event.logicalKey == LogicalKeyboardKey.space) {
+                  if (speedBoostEnabled && event.logicalKey == LogicalKeyboardKey.space) {
                     return _handleSpacebarEvent(event);
+                  }
+                  if (event is KeyRepeatEvent && _isNonRepeatableShortcut(event.logicalKey)) {
+                    return KeyEventResult.handled;
                   }
                   return KeyEventResult.ignored;
                 }
@@ -143,7 +147,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
             canPop: false,
             onPopInvokedWithResult: (didPop, result) {
               if (!didPop) {
-                closePlayer();
+                _handleExit();
               }
             },
             child: MouseRegion(
@@ -885,6 +889,38 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
   void resetTimer() => timer.reset();
 
+  Future<void> _handleExit() async {
+    if (_handlingExit) return;
+    _handlingExit = true;
+    try {
+      if (AdaptiveLayout.of(context).isDesktop || kIsWeb) {
+        final exitedFullScreen = await fullScreenHelper.closeFullScreen(ref);
+        if (exitedFullScreen) {
+          resetTimer();
+          return;
+        }
+      }
+      if (mounted) {
+        await closePlayer();
+      }
+    } finally {
+      _handlingExit = false;
+    }
+  }
+
+  bool _isNonRepeatableShortcut(LogicalKeyboardKey logicalKey) {
+    final shortcuts = ref.read(videoPlayerSettingsProvider.select((value) => value.currentShortcuts));
+    for (final action in const [VideoHotKeys.exit, VideoHotKeys.fullScreen]) {
+      final combo = shortcuts[action];
+      if (combo == null) continue;
+      if ((combo.modifier == null && combo.key == logicalKey) ||
+          (combo.altModifier == null && combo.altKey == logicalKey)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   Future<void> closePlayer() async {
     clearOverlaySettings();
     ref.read(videoPlayerProvider).stop();
@@ -909,8 +945,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
   Future<void> disableFullScreen() async {
     resetTimer();
-    if (AdaptiveLayout.of(context).isDesktop && defaultTargetPlatform != TargetPlatform.macOS) {
-      fullScreenHelper.closeFullScreen(ref);
+    if (AdaptiveLayout.of(context).isDesktop || kIsWeb) {
+      await fullScreenHelper.closeFullScreen(ref);
     }
   }
 
@@ -1155,7 +1191,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         return true;
       case VideoHotKeys.exit:
         if (ModalRoute.of(context)?.isCurrent == true) {
-          closePlayer();
+          _handleExit();
           return true;
         }
         return false;

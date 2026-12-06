@@ -11,8 +11,10 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 final FullScreenHelper fullScreenHelper = FullScreenHelper.instantiate();
 
 abstract class FullScreenWrapper {
-  Future<void> closeFullScreen(WidgetRef ref);
+  Future<bool> closeFullScreen(WidgetRef ref);
   Future<void> toggleFullScreen(WidgetRef ref);
+  void onFullScreenEntered() {}
+  void onFullScreenLeft() {}
 }
 
 class FullScreenButton extends ConsumerWidget {

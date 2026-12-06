@@ -11,11 +11,13 @@ class MainFlutterWindow: NSWindow {
     let windowFrame = self.frame
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
+    self.collectionBehavior.insert(.fullScreenPrimary)
 
     MainFlutterWindowManipulator.start(mainFlutterWindow: self)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     FlutterMultiWindowPlugin.setOnWindowCreatedCallback { controller in
+      controller.view.window?.collectionBehavior.insert(.fullScreenPrimary)
       MainFlutterWindowManipulator.start(mainFlutterWindow: controller.view.window)
         // Register the plugin which you want access from other isolate.
         RegisterGeneratedPlugins(registry: controller)

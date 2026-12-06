@@ -18,6 +18,7 @@ import 'package:fladder/src/application_menu.g.dart';
 import 'package:fladder/util/macos_window_helpers.dart';
 import 'package:fladder/util/protocol_registration.dart';
 import 'package:fladder/util/window_helper.dart';
+import 'package:fladder/widgets/full_screen_helpers/full_screen_wrapper.dart';
 import 'package:fladder/wrappers/multi_window_media_session.dart';
 
 class DesktopAppWrapper extends BaseAppWrapper {
@@ -63,7 +64,9 @@ class _DesktopAppWrapperState extends BaseAppWrapperState<DesktopAppWrapper> wit
     final clientSettings = ref.read(clientSettingsProvider);
     final startupArguments = ref.read(argumentsStateProvider);
     await windowManager.setupFladderWindowChrome(startupArguments, clientSettings, packageInfo);
-    await toggleMacTrafficLights(await windowManager.isFullScreen());
+    final isFullScreen = await windowManager.isFullScreen();
+    ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(fullScreen: isFullScreen));
+    await toggleMacTrafficLights(isFullScreen);
   }
 
   @override
@@ -109,6 +112,7 @@ class _DesktopAppWrapperState extends BaseAppWrapperState<DesktopAppWrapper> wit
 
   @override
   void onWindowEnterFullScreen() {
+    fullScreenHelper.onFullScreenEntered();
     ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(fullScreen: true));
     unawaited(toggleMacTrafficLights(true));
     super.onWindowEnterFullScreen();
@@ -116,6 +120,7 @@ class _DesktopAppWrapperState extends BaseAppWrapperState<DesktopAppWrapper> wit
 
   @override
   void onWindowLeaveFullScreen() {
+    fullScreenHelper.onFullScreenLeft();
     unawaited(toggleMacTrafficLights(false));
     ref.read(mediaPlaybackProvider.notifier).update((state) => state.copyWith(fullScreen: false));
     super.onWindowLeaveFullScreen();

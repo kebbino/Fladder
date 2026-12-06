@@ -135,7 +135,7 @@ extension PlaylistModelPlayback on PlaylistModel? {
         return;
       }
       await ref.read(videoPlayerProvider.notifier).openPlayer(context);
-      if (AdaptiveLayout.of(context).isDesktop && defaultTargetPlatform != TargetPlatform.macOS) {
+      if (AdaptiveLayout.of(context).isDesktop || kIsWeb) {
         fullScreenHelper.closeFullScreen(ref);
       }
       if (context.mounted) await context.refreshData();
@@ -232,7 +232,7 @@ Future<void> _playPlaylistVideos(BuildContext context, WidgetRef ref, String pla
     return;
   }
   await ref.read(videoPlayerProvider.notifier).openPlayer(context);
-  if (AdaptiveLayout.of(context).isDesktop && defaultTargetPlatform != TargetPlatform.macOS) {
+  if (AdaptiveLayout.of(context).isDesktop || kIsWeb) {
     fullScreenHelper.closeFullScreen(ref);
   }
   if (context.mounted) await context.refreshData();

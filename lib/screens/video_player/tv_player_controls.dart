@@ -63,6 +63,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
   bool showOverlay = true;
   bool wasPlaying = false;
   SystemUiMode? _currentSystemUiMode;
+  bool _handlingExit = false;
 
   late final double topPadding = MediaQuery.of(context).viewPadding.top;
   late final double bottomPadding = MediaQuery.of(context).viewPadding.bottom;
@@ -82,11 +83,19 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
         autoFocus: true,
         keyMap: ref.watch(videoPlayerSettingsProvider.select((value) => value.currentShortcuts)),
         keyMapResult: _onKey,
+        onKeyEvent: (AdaptiveLayout.of(context).isDesktop || kIsWeb)
+            ? (node, event) {
+                if (event is KeyRepeatEvent && _isNonRepeatableShortcut(event.logicalKey)) {
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              }
+            : null,
         child: PopScope(
           canPop: false,
           onPopInvokedWithResult: (didPop, result) {
             if (!didPop) {
-              closePlayer();
+              _handleExit();
             }
           },
           child: MouseRegion(
@@ -635,6 +644,38 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
 
   void resetTimer() => timer.reset();
 
+  Future<void> _handleExit() async {
+    if (_handlingExit) return;
+    _handlingExit = true;
+    try {
+      if (AdaptiveLayout.of(context).isDesktop || kIsWeb) {
+        final exitedFullScreen = await fullScreenHelper.closeFullScreen(ref);
+        if (exitedFullScreen) {
+          resetTimer();
+          return;
+        }
+      }
+      if (mounted) {
+        await closePlayer();
+      }
+    } finally {
+      _handlingExit = false;
+    }
+  }
+
+  bool _isNonRepeatableShortcut(LogicalKeyboardKey logicalKey) {
+    final shortcuts = ref.read(videoPlayerSettingsProvider.select((value) => value.currentShortcuts));
+    for (final action in const [VideoHotKeys.exit, VideoHotKeys.fullScreen]) {
+      final combo = shortcuts[action];
+      if (combo == null) continue;
+      if ((combo.modifier == null && combo.key == logicalKey) ||
+          (combo.altModifier == null && combo.altKey == logicalKey)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   Future<void> closePlayer() async {
     clearOverlaySettings();
     ref.read(videoPlayerProvider).stop();
@@ -659,8 +700,8 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
 
   Future<void> disableFullScreen() async {
     resetTimer();
-    if (AdaptiveLayout.of(context).isDesktop && defaultTargetPlatform != TargetPlatform.macOS) {
-      fullScreenHelper.closeFullScreen(ref);
+    if (AdaptiveLayout.of(context).isDesktop || kIsWeb) {
+      await fullScreenHelper.closeFullScreen(ref);
     }
   }
 
@@ -712,7 +753,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
         return true;
       case VideoHotKeys.exit:
         if (ModalRoute.of(context)?.isCurrent == true) {
-          closePlayer();
+          _handleExit();
           return true;
         }
         return false;
