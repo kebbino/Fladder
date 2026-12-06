@@ -1,0 +1,120 @@
+name: Sync Upstream & Build Custom (macOS)
+
+on:
+  push:
+    branches:
+      - custom
+  schedule:
+    # Run daily at 06:00 UTC
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      build_macos:
+        description: "Build macOS DMG"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: sync-and-build-custom
+  cancel-in-progress: false
+
+jobs:
+  sync-upstream:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      updated: ${{ steps.sync.outputs.updated }}
+
+    steps:
+      - name: Checkout custom branch
+        uses: actions/checkout@v4
+        with:
+          ref: custom
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_PAT || github.token }}
+
+      - name: Sync develop and merge upstream into custom
+        id: sync
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/DonutWare/Fladder.git
+          git fetch upstream develop
+          git fetch origin develop
+
+          if [ "$(git rev-parse origin/develop)" != "$(git rev-parse upstream/develop)" ]; then
+            git push origin refs/remotes/upstream/develop:refs/heads/develop
+          fi
+
+          if git merge-base --is-ancestor upstream/develop HEAD; then
+            echo "Already up to date with DonutWare/Fladder (develop)."
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+          else
+            if git merge --no-edit upstream/develop; then
+              git push origin custom
+              echo "Merged upstream/develop into custom."
+              echo "updated=true" >> "$GITHUB_OUTPUT"
+            else
+              git merge --abort || true
+              echo "::error::Merge conflict with DonutWare/Fladder (develop). Resolve conflicts locally on custom and push."
+              exit 1
+            fi
+          fi
+
+  build-macos:
+    needs: [sync-upstream]
+    if: >-
+      always() &&
+      needs.sync-upstream.result != 'failure' &&
+      (
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && inputs.build_macos) ||
+        needs.sync-upstream.outputs.updated == 'true'
+      )
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout custom branch
+        uses: actions/checkout@v4
+        with:
+          ref: custom
+
+      - name: Read Flutter version from .fvmrc
+        run: |
+          FLUTTER_VERSION=$(jq -r '.flutter' .fvmrc)
+          echo "FLUTTER_VERSION=${FLUTTER_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Build macOS app
+        run: flutter build macos --flavor production --build-number=${{ github.run_number }}
+
+      - name: Ensure correct app name casing
+        run: |
+          APP_DIR="build/macos/Build/Products/Release-production"
+          mv "$APP_DIR/fladder.app" "$APP_DIR/Fladder.app"
+
+      - name: Install create-dmg
+        run: brew install create-dmg
+
+      - name: Create DMG
+        run: ./scripts/create_dmg.sh
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fladder-macOS-custom
+          path: build/macos/Build/Products/Release-production/macOS.dmg
