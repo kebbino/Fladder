@@ -19,7 +19,7 @@ final hasNewUpdateProvider = Provider<bool>((ref) {
 
   final latestVersion = latestRelease?.version;
 
-  if (latestVersion == null || lastViewedVersion == null) {
+  if (latestVersion == null) {
     return false;
   }
 

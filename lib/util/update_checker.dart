@@ -68,15 +68,21 @@ extension DownloadLabelFormatter on String {
 }
 
 class UpdateChecker {
-  final String owner = 'DonutWare';
+  final String owner = 'kebbino';
   final String repo = 'Fladder';
 
   Future<List<ReleaseInfo>> fetchRecentReleases({int count = 5}) async {
     final info = await PackageInfo.fromPlatform();
-    final currentVersion = info.version;
+    final currentVersion = info.buildNumber.isNotEmpty ? '${info.version}+${info.buildNumber}' : info.version;
 
     final url = Uri.parse('https://api.github.com/repos/$owner/$repo/releases?per_page=$count');
-    final response = await http.get(url);
+    final response = await http.get(
+      url,
+      headers: const {
+        'Accept': 'application/vnd.github+json',
+        'User-Agent': 'Fladder-Custom',
+      },
+    );
 
     if (response.statusCode != 200) {
       print('Failed to fetch releases: ${response.statusCode}');
@@ -103,6 +109,8 @@ class UpdateChecker {
           downloads['windows_installer'] = downloadUrl;
         } else if (name.contains('Windows') && name.endsWith('.zip')) {
           downloads['windows_portable'] = downloadUrl;
+        } else if (name.contains('macOS') && name.endsWith('.zip')) {
+          downloads['macos_zip'] = downloadUrl;
         } else if (name.contains('macOS') && name.endsWith('.dmg')) {
           downloads['macos'] = downloadUrl;
         } else if (name.contains('Linux') && name.endsWith('.AppImage')) {
@@ -137,14 +145,24 @@ class UpdateChecker {
   }
 
   static int _compareVersions(String a, String b) {
-    final aParts = a.split('.').map(int.tryParse).toList();
-    final bParts = b.split('.').map(int.tryParse).toList();
+    final (aBase, aBuild) = _splitVersionAndBuild(a);
+    final (bBase, bBuild) = _splitVersionAndBuild(b);
+
+    final aParts = aBase.split('.').map(int.tryParse).toList();
+    final bParts = bBase.split('.').map(int.tryParse).toList();
 
     for (var i = 0; i < aParts.length || i < bParts.length; i++) {
       final aVal = i < aParts.length ? (aParts[i] ?? 0) : 0;
       final bVal = i < bParts.length ? (bParts[i] ?? 0) : 0;
       if (aVal != bVal) return aVal.compareTo(bVal);
     }
-    return 0;
+    return aBuild.compareTo(bBuild);
+  }
+
+  static (String, int) _splitVersionAndBuild(String version) {
+    final parts = version.split('+');
+    final base = parts.first;
+    final build = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+    return (base, build);
   }
 }

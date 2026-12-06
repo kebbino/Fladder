@@ -1,14 +1,18 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:markdown_widget/widget/markdown.dart';
 
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/update_provider.dart';
 import 'package:fladder/screens/settings/settings_list_tile.dart';
+import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/media/external_urls.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/macos_self_updater.dart';
 import 'package:fladder/util/theme_extensions.dart';
 import 'package:fladder/util/update_checker.dart';
 
@@ -55,11 +59,21 @@ class _SettingsUpdateInformationState extends ConsumerState<SettingsUpdateInform
             onTap: () => ref
                 .read(clientSettingsProvider.notifier)
                 .update((value) => value.copyWith(checkForUpdates: !checkForUpdate)),
-            trailing: Switch(
-              value: checkForUpdate,
-              onChanged: (value) => ref
-                  .read(clientSettingsProvider.notifier)
-                  .update((value) => value.copyWith(checkForUpdates: !checkForUpdate)),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Controlla aggiornamenti ora',
+                  onPressed: () => ref.invalidate(updateProvider),
+                  icon: const Icon(IconsaxPlusLinear.refresh),
+                ),
+                Switch(
+                  value: checkForUpdate,
+                  onChanged: (value) => ref
+                      .read(clientSettingsProvider.notifier)
+                      .update((value) => value.copyWith(checkForUpdates: !checkForUpdate)),
+                ),
+              ],
             ),
           ),
           if (latestRelease != null)
@@ -76,7 +90,7 @@ class _SettingsUpdateInformationState extends ConsumerState<SettingsUpdateInform
   }
 }
 
-class UpdateInformation extends StatelessWidget {
+class UpdateInformation extends StatefulWidget {
   final ReleaseInfo releaseInfo;
   final bool expanded;
   const UpdateInformation({
@@ -86,7 +100,53 @@ class UpdateInformation extends StatelessWidget {
   });
 
   @override
+  State<UpdateInformation> createState() => _UpdateInformationState();
+}
+
+class _UpdateInformationState extends State<UpdateInformation> {
+  bool _updating = false;
+  double? _progress;
+  String? _status;
+
+  Future<void> _startMacOSUpdate(String zipUrl) async {
+    if (_updating) return;
+    setState(() {
+      _updating = true;
+      _progress = 0.0;
+      _status = 'Download aggiornamento...';
+    });
+    try {
+      await MacOSSelfUpdater.downloadAndInstall(
+        zipUrl: zipUrl,
+        onProgress: (progress, status) {
+          if (!mounted) return;
+          setState(() {
+            _progress = progress;
+            _status = status;
+          });
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _updating = false;
+        _progress = null;
+        _status = null;
+      });
+      FladderSnack.show('Aggiornamento non riuscito: $e', context: context);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final releaseInfo = widget.releaseInfo;
+    final macOSZipUrl = releaseInfo.downloadUrlFor('macos_zip');
+    final canSelfUpdateMacOS = !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.macOS &&
+        MacOSSelfUpdater.isSupported &&
+        releaseInfo.isNewerThanCurrent &&
+        macOSZipUrl != null;
+
     return ExpansionTile(
       backgroundColor:
           releaseInfo.isNewerThanCurrent ? context.colors.primaryContainer : context.colors.surfaceContainer,
@@ -94,7 +154,7 @@ class UpdateInformation extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       title: Text(releaseInfo.version),
-      initiallyExpanded: expanded,
+      initiallyExpanded: widget.expanded,
       childrenPadding: const EdgeInsets.all(16),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -107,6 +167,15 @@ class UpdateInformation extends StatelessWidget {
             ),
           ),
         ),
+        if (canSelfUpdateMacOS) ...[
+          FilledButton.icon(
+            onPressed: _updating ? null : () => _startMacOSUpdate(macOSZipUrl),
+            icon: const Icon(IconsaxPlusLinear.arrow_down_2),
+            label: Text(_updating ? (_status ?? 'Aggiornamento...') : 'Aggiorna e riavvia'),
+          ),
+          if (_updating)
+            LinearProgressIndicator(value: _progress),
+        ],
         ...releaseInfo.preferredDownloads.entries.map(
           (entry) {
             return FilledButton(

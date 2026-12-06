@@ -77,6 +77,8 @@ jobs:
         needs.sync-upstream.outputs.updated == 'true'
       )
     runs-on: macos-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout custom branch
@@ -84,10 +86,14 @@ jobs:
         with:
           ref: custom
 
-      - name: Read Flutter version from .fvmrc
+      - name: Read Flutter and app versions
         run: |
           FLUTTER_VERSION=$(jq -r '.flutter' .fvmrc)
+          APP_VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          RELEASE_TAG="v${APP_VERSION}+${{ github.run_number }}"
           echo "FLUTTER_VERSION=${FLUTTER_VERSION}" >> "$GITHUB_ENV"
+          echo "APP_VERSION=${APP_VERSION}" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -102,19 +108,37 @@ jobs:
       - name: Build macOS app
         run: flutter build macos --flavor production --build-number=${{ github.run_number }}
 
-      - name: Ensure correct app name casing
+      - name: Ensure correct app name casing and create ZIP archive
         run: |
           APP_DIR="build/macos/Build/Products/Release-production"
           mv "$APP_DIR/fladder.app" "$APP_DIR/Fladder.app"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_DIR/Fladder.app" "$APP_DIR/Fladder-macOS-${RELEASE_TAG}.zip"
 
       - name: Install create-dmg
         run: brew install create-dmg
 
       - name: Create DMG
-        run: ./scripts/create_dmg.sh
+        run: |
+          ./scripts/create_dmg.sh
+          APP_DIR="build/macos/Build/Products/Release-production"
+          cp "$APP_DIR/macOS.dmg" "$APP_DIR/Fladder-macOS-${RELEASE_TAG}.dmg"
 
-      - name: Upload macOS DMG artifact
+      - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
           name: fladder-macOS-custom
-          path: build/macos/Build/Products/Release-production/macOS.dmg
+          path: |
+            build/macos/Build/Products/Release-production/Fladder-macOS-${{ env.RELEASE_TAG }}.zip
+            build/macos/Build/Products/Release-production/Fladder-macOS-${{ env.RELEASE_TAG }}.dmg
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APP_DIR="build/macos/Build/Products/Release-production"
+          gh release create "$RELEASE_TAG" \
+            "$APP_DIR/Fladder-macOS-${RELEASE_TAG}.zip" \
+            "$APP_DIR/Fladder-macOS-${RELEASE_TAG}.dmg" \
+            --target custom \
+            --title "Fladder Custom ${RELEASE_TAG}" \
+            --generate-notes
